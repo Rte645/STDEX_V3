@@ -3,7 +3,6 @@ from telebot import types
 
 bot = telebot.TeleBot("8199972459:AAFUQponGi2b4gPgSlWmPIUaDtOtWD2dDz4")
 
-# Main menu features as InlineKeyboardButton
 def get_main_menu():
     inline = types.InlineKeyboardMarkup()
     btn1 = types.InlineKeyboardButton("🟢 Sniper Bot", callback_data="sniper")
@@ -18,71 +17,93 @@ def get_main_menu():
     return inline
 
 @bot.message_handler(commands=['start'])
-def show_mainmenu(message):
+def welcome(message):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.add(types.KeyboardButton("Main Menu"))
     bot.send_message(message.chat.id, "Welcome!\nClick 'Main Menu' to open features.", reply_markup=markup)
 
 @bot.message_handler(func=lambda m: m.text == "Main Menu")
-def feature_btns(message):
+def main_menu(message):
     bot.send_message(message.chat.id, "🔹 Main Menu:\nSelect a feature:", reply_markup=get_main_menu())
 
-# Callback for main menu features
-@bot.callback_query_handler(func=lambda call: call.data!="wallet")
-def feature_callback(call):
-    # Example: Each button handler goes here (Edit message, show info, Back to Main)
+# Main menu feature placeholder
+@bot.callback_query_handler(func=lambda call: call.data in ["sniper","buy","whale","help","settings"])
+def feature_placeholder(call):
     back = types.InlineKeyboardMarkup()
     back.add(types.InlineKeyboardButton("🔙 Back", callback_data="return_main"))
-    bot.edit_message_text(f"{call.data.capitalize()} feature coming soon!", call.message.chat.id, call.message.message_id, reply_markup=back)
+    bot.edit_message_text("Feature coming soon!", call.message.chat.id, call.message.message_id, reply_markup=back)
 
-@bot.callback_query_handler(func=lambda call: call.data == "return_main")
-def return_to_main(call):
+@bot.callback_query_handler(func=lambda call: call.data in ["return_main"])
+def go_mainmenu(call):
     bot.edit_message_text("🔹 Main Menu:\nSelect a feature:", call.message.chat.id, call.message.message_id, reply_markup=get_main_menu())
 
-# Wallet Bot special callback—chain selection (design like image)
+# Wallet chain select menu (as before)
+chains = [
+    ("BSC", "chain_BSC"),
+    ("ETH", "chain_ETH"),
+    ("BASE", "chain_BASE"),
+    ("SOL", "chain_SOL"),
+    ("ARB", "chain_ARB"),
+    ("TRX", "chain_TRX"),
+    ("TON", "chain_TON"),
+]
 @bot.callback_query_handler(func=lambda call: call.data == "wallet")
 def wallet_chain_menu(call):
     inline = types.InlineKeyboardMarkup(row_width=3)
+    for i in range(0, len(chains), 3):
+        row = [types.InlineKeyboardButton(name, callback_data=cb) for name, cb in chains[i:i + 3]]
+        inline.row(*row)
     inline.add(types.InlineKeyboardButton("Return", callback_data="return_main"))
-    inline.add(
-        types.InlineKeyboardButton("SOL", callback_data="chain_SOL"),
-        types.InlineKeyboardButton("BSC", callback_data="chain_BSC"),
-        types.InlineKeyboardButton("BASE", callback_data="chain_BASE"),
-    )
-    inline.add(
-        types.InlineKeyboardButton("ETH", callback_data="chain_ETH"),
-        types.InlineKeyboardButton("SONIC", callback_data="chain_SONIC"),
-        types.InlineKeyboardButton("AVAX", callback_data="chain_AVAX"),
-    )
-    inline.add(
-        types.InlineKeyboardButton("ARB", callback_data="chain_ARB"),
-        types.InlineKeyboardButton("HYPE", callback_data="chain_HYPE"),
-        types.InlineKeyboardButton("PLASMA", callback_data="chain_PLASMA"),
-    )
-    inline.add(
-        types.InlineKeyboardButton("TRX", callback_data="chain_TRX"),
-        types.InlineKeyboardButton("TON", callback_data="chain_TON"),
-    )
     bot.edit_message_text(
         chat_id=call.message.chat.id,
         message_id=call.message.message_id,
         text="Select the target chain. You can remove or add missing chains through /chains.",
-        reply_markup=inline
+        reply_markup=inline,
     )
 
-# Optional: Each chain selection handler
+# --- Wallet Action Menu after chain click (EXACT SS DESIGN) ---
 @bot.callback_query_handler(func=lambda call: call.data.startswith("chain_"))
-def chain_select(call):
-    chain = call.data.split('_')[1]
-    back = types.InlineKeyboardMarkup()
-    back.add(types.InlineKeyboardButton("Return", callback_data="wallet"))
+def wallet_action_menu(call):
+    inline = types.InlineKeyboardMarkup(row_width=2)
+    inline.add(
+        types.InlineKeyboardButton("ℹ️ Help", callback_data="wallet_help"),
+        types.InlineKeyboardButton("Return", callback_data="wallet_chain_return"),
+    )
+    inline.add(types.InlineKeyboardButton("🗂️ Rearrange Wallets", callback_data="wallet_rearrange"))
+    inline.add(
+        types.InlineKeyboardButton("Import Wallet", callback_data="wallet_import"),
+        types.InlineKeyboardButton("Generate Wallet", callback_data="wallet_generate"),
+    )
     bot.edit_message_text(
         chat_id=call.message.chat.id,
         message_id=call.message.message_id,
-        text=f"You selected {chain}. (Next action here!)",
+        text="ℹ️ Wallet not found. Please import or generate.",
+        reply_markup=inline,
+    )
+
+# Wallet Action button handlers
+@bot.callback_query_handler(func=lambda call: call.data in ["wallet_help","wallet_rearrange","wallet_import","wallet_generate"])
+def wallet_actions(call):
+    back = types.InlineKeyboardMarkup()
+    back.add(types.InlineKeyboardButton("Return", callback_data="wallet_chain_return"))
+    if call.data == "wallet_help":
+        msg = "Help: Wallet setup & security guide."
+    elif call.data == "wallet_rearrange":
+        msg = "You can rearrange your wallets here."
+    elif call.data == "wallet_import":
+        msg = "Send your private key to import the wallet."
+    elif call.data == "wallet_generate":
+        msg = "Generating a new wallet..."
+    bot.edit_message_text(
+        chat_id=call.message.chat.id,
+        message_id=call.message.message_id,
+        text=msg,
         reply_markup=back
     )
-    
+
+@bot.callback_query_handler(func=lambda call: call.data=="wallet_chain_return")
+def wallet_chain_return(call):
+    wallet_chain_menu(call)
 
 if __name__ == "__main__":
     bot.polling()
